@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import axios from 'axios'
+import { fetchFrameworks } from './api/client.js'
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext.jsx'
 import StepIndicator from './components/StepIndicator.jsx'
 import BasicInfo from './components/BasicInfo.jsx'
@@ -29,7 +29,7 @@ function AppContent() {
   const [frameworksError, setFrameworksError] = useState(null)
 
   useEffect(() => {
-    axios.get('/api/frameworks')
+    fetchFrameworks()
       .then(res => setFrameworks(res.data))
       .catch(() => setFrameworksError(t('failedToLoadFrameworks')))
   }, [])

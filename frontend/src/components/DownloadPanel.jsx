@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import axios from 'axios'
+import { generateProject, generateTests } from '../api/client.js'
 import { useLanguage } from '../i18n/LanguageContext.jsx'
 
 const ALL_TEST_TYPES = [
@@ -47,11 +47,7 @@ export default function DownloadPanel({ service, selectedFrameworks, frameworks 
     setFrameworkErrors(prev => ({ ...prev, [frameworkId]: null }))
 
     try {
-      const response = await axios.post(
-        '/api/generate',
-        { service, framework: frameworkId },
-        { responseType: 'blob' }
-      )
+      const response = await generateProject(service, frameworkId)
       const filename = `${service.service_name || 'service'}-${frameworkId}.zip`
       triggerDownload(response.data, filename)
     } catch (err) {
@@ -77,11 +73,7 @@ export default function DownloadPanel({ service, selectedFrameworks, frameworks 
     setTestsSuccess(false)
 
     try {
-      const response = await axios.post(
-        '/api/generate-tests',
-        { service, test_types: selectedTestTypes },
-        { responseType: 'blob' }
-      )
+      const response = await generateTests(service, selectedTestTypes)
       const filename = `${service.service_name || 'service'}-tests.zip`
       triggerDownload(response.data, filename)
       setTestsSuccess(true)

@@ -446,14 +446,17 @@ New backend database tests:
 ```
 webservices/
 ├── backend/
-│   ├── main.py                      # FastAPI main app
+│   ├── main.py                      # FastAPI app assembly (CORS + router registration only)
 │   ├── models.py                    # Pydantic data models
 │   ├── db_connector.py              # Multi-database connection & schema extraction (MS SQL, MySQL, PostgreSQL, SQLite)
 │   ├── db_to_service.py             # Convert DB schema to ServiceDefinition
 │   ├── requirements.txt
 │   ├── pytest.ini
+│   ├── routers/
+│   │   ├── generate.py              # /api/frameworks, /api/generate, /api/generate-tests
+│   │   └── database.py              # /api/database/* (connect, schema, generate-service)
 │   ├── generators/
-│   │   ├── __init__.py              # get_generator() factory
+│   │   ├── __init__.py              # FRAMEWORKS registry (id/label/category/class) + get_generator()/list_frameworks()
 │   │   ├── base.py                  # BaseGenerator abstract class
 │   │   ├── soap/                    # 7 SOAP generators
 │   │   └── rest/                    # 14 REST generators
@@ -480,6 +483,8 @@ webservices/
         ├── App.jsx                  # 5-step wizard controller
         ├── App.css
         ├── main.jsx
+        ├── api/
+        │   └── client.js            # All axios calls to the backend, in one place
         ├── i18n/
         │   ├── translations.js      # EN / zh-TW translation strings
         │   └── LanguageContext.jsx  # React context + useLanguage hook
@@ -490,7 +495,12 @@ webservices/
         │   ├── FrameworkSelector.jsx
         │   ├── DownloadPanel.jsx
         │   ├── StepIndicator.jsx
-        │   └── DatabaseWizard.jsx   # Multi-database import wizard (MS SQL, MySQL, PostgreSQL, SQLite)
+        │   ├── DatabaseWizard.jsx   # Multi-database import wizard orchestrator (MS SQL, MySQL, PostgreSQL, SQLite)
+        │   └── database/
+        │       ├── constants.js        # Shared wizard constants (ops, ports, labels)
+        │       ├── ConnectionStep.jsx  # Step 1 — connection form
+        │       ├── TableSelectionStep.jsx # Step 2 — table picker
+        │       └── OperationsStep.jsx  # Step 3 — CRUD operation picker
         └── tests/
             ├── testUtils.jsx        # renderWithLang helper
             ├── i18n.test.jsx
@@ -569,5 +579,4 @@ Returns a `ServiceDefinition` object (same schema as the `service` field in `/ap
 
 1. Create a new Python file in `backend/generators/soap/` or `backend/generators/rest/`
 2. Extend `BaseGenerator` and implement `generate() -> Dict[str, str]` (key = file path, value = file content)
-3. Add the new framework ID to the `GENERATORS` dict in `backend/generators/__init__.py`
-4. Add the corresponding label to the `/api/frameworks` response in `backend/main.py`
+3. Add one entry (`id`, `label`, `category`, `cls`) to the `FRAMEWORKS` list in `backend/generators/__init__.py` — this is the single source of truth, so `GENERATORS` and the `/api/frameworks` response update automatically
