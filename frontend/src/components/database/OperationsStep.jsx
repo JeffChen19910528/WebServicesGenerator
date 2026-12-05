@@ -1,5 +1,58 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { ALL_OPS, OP_LABELS, OP_METHOD } from './constants.js'
+
+const NONE = []
+
+const TableCard = memo(function TableCard({ fullName, cols, ops, onToggleOp, onToggleAllOps, lang, dt }) {
+  const display = fullName.split('.').pop()
+  const allChecked = ops.length === ALL_OPS.length
+
+  return (
+    <div className="card" style={{ marginBottom: '1rem' }}>
+      <div className="card-header">
+        <div>
+          <div className="card-subtitle">{display}</div>
+          <div className="db-col-preview">
+            {cols.map(c => (
+              <span key={c.name} className={`db-col-tag${c.is_primary_key ? ' pk' : ''}`}>
+                {c.name}
+                <em>{c.sql_type}</em>
+                {c.is_primary_key && <strong>PK</strong>}
+              </span>
+            ))}
+          </div>
+        </div>
+        <button className="btn btn-secondary btn-sm" onClick={() => onToggleAllOps(fullName)}>
+          {allChecked ? dt('deselectAll') : dt('selectAll')}
+        </button>
+      </div>
+
+      <div className="db-ops-grid">
+        {ALL_OPS.map(op => {
+          const checked = ops.includes(op)
+          const opLabel = OP_LABELS[op][lang === 'zh-TW' ? 'zh' : 'en']
+          return (
+            <label key={op} className={`db-op-card${checked ? ' selected' : ''}`}>
+              <input type="checkbox" checked={checked}
+                onChange={() => onToggleOp(fullName, op)} />
+              <div className="db-op-info">
+                <span className={`db-op-method db-op-${OP_METHOD[op].toLowerCase()}`}>
+                  {OP_METHOD[op]}
+                </span>
+                <span className="db-op-label">{opLabel}</span>
+              </div>
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+}, (prev, next) =>
+  // dt 每次 render 都是新函式，內容只隨 lang 改變
+  prev.fullName === next.fullName && prev.cols === next.cols && prev.ops === next.ops &&
+  prev.lang === next.lang && prev.onToggleOp === next.onToggleOp &&
+  prev.onToggleAllOps === next.onToggleAllOps
+)
 
 export default function OperationsStep({
   serviceName, setServiceName, serviceType, setServiceType,
@@ -44,53 +97,18 @@ export default function OperationsStep({
         </div>
       </div>
 
-      {selectedTables.map(fullName => {
-        const display = fullName.split('.').pop()
-        const cols = schema[fullName] || []
-        const ops = operations[fullName] || []
-        const allChecked = ops.length === ALL_OPS.length
-
-        return (
-          <div key={fullName} className="card" style={{ marginBottom: '1rem' }}>
-            <div className="card-header">
-              <div>
-                <div className="card-subtitle">{display}</div>
-                <div className="db-col-preview">
-                  {cols.map(c => (
-                    <span key={c.name} className={`db-col-tag${c.is_primary_key ? ' pk' : ''}`}>
-                      {c.name}
-                      <em>{c.sql_type}</em>
-                      {c.is_primary_key && <strong>PK</strong>}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <button className="btn btn-secondary btn-sm" onClick={() => onToggleAllOps(fullName)}>
-                {allChecked ? dt('deselectAll') : dt('selectAll')}
-              </button>
-            </div>
-
-            <div className="db-ops-grid">
-              {ALL_OPS.map(op => {
-                const checked = ops.includes(op)
-                const opLabel = OP_LABELS[op][lang === 'zh-TW' ? 'zh' : 'en']
-                return (
-                  <label key={op} className={`db-op-card${checked ? ' selected' : ''}`}>
-                    <input type="checkbox" checked={checked}
-                      onChange={() => onToggleOp(fullName, op)} />
-                    <div className="db-op-info">
-                      <span className={`db-op-method db-op-${OP_METHOD[op].toLowerCase()}`}>
-                        {OP_METHOD[op]}
-                      </span>
-                      <span className="db-op-label">{opLabel}</span>
-                    </div>
-                  </label>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })}
+      {selectedTables.map(fullName => (
+        <TableCard
+          key={fullName}
+          fullName={fullName}
+          cols={schema[fullName] || NONE}
+          ops={operations[fullName] || NONE}
+          onToggleOp={onToggleOp}
+          onToggleAllOps={onToggleAllOps}
+          lang={lang}
+          dt={dt}
+        />
+      ))}
 
       {genError && <div className="alert alert-error">{genError}</div>}
 

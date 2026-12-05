@@ -63,7 +63,7 @@ class JavaCXFGenerator(BaseGenerator):
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.0</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
     <groupId>com.{pkg}</groupId>
@@ -75,7 +75,7 @@ class JavaCXFGenerator(BaseGenerator):
 
     <properties>
         <java.version>17</java.version>
-        <cxf.version>4.0.3</cxf.version>
+        <cxf.version>4.1.9</cxf.version>
     </properties>
 
     <dependencies>

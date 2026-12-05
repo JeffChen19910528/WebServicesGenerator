@@ -23,7 +23,7 @@ echo  [OK] Python %PY_VER%
 :: Check Node.js
 node --version >nul 2>&1
 if errorlevel 1 (
-    echo  [ERROR] 找不到 Node.js，請先安裝 Node.js 18+
+    echo  [ERROR] 找不到 Node.js，請先安裝 Node.js 20+
     echo         下載網址：https://nodejs.org/
     echo.
     pause
@@ -37,28 +37,17 @@ echo.
 echo  [1/4] 檢查後端套件...
 cd /d "%~dp0backend"
 
-:: 偵測關鍵套件是否存在（fastapi + uvicorn 都在才算裝好）
-pip show fastapi >nul 2>&1
-set FASTAPI_MISSING=%errorlevel%
-pip show uvicorn >nul 2>&1
-set UVICORN_MISSING=%errorlevel%
-
-if %FASTAPI_MISSING% neq 0 (
-    set NEED_PIP=1
-) else if %UVICORN_MISSING% neq 0 (
-    set NEED_PIP=1
-) else (
-    set NEED_PIP=0
-)
-
-if %NEED_PIP% equ 1 (
-    echo  [INFO] 偵測到後端套件尚未安裝，正在安裝中（首次約需 1-2 分鐘）...
+:: requirements.txt 與上次安裝時不同就重新安裝，安全性更新才會生效
+fc /b requirements.txt .deps-installed >nul 2>&1
+if errorlevel 1 (
+    echo  [INFO] 後端套件尚未安裝或版本清單已更新，正在安裝中（首次約需 1-2 分鐘）...
     pip install -r requirements.txt -q --disable-pip-version-check
     if errorlevel 1 (
         echo  [ERROR] 後端套件安裝失敗，請確認 pip 與網路連線正常。
         pause
         exit /b 1
     )
+    copy /y requirements.txt .deps-installed >nul
     echo  [OK] 後端套件安裝完成
 ) else (
     echo  [OK] 後端套件已就緒，跳過安裝
@@ -68,15 +57,21 @@ if %NEED_PIP% equ 1 (
 echo  [2/4] 檢查前端套件...
 cd /d "%~dp0frontend"
 
-:: 偵測 node_modules 是否存在且含有 vite（避免空資料夾誤判）
-if not exist "node_modules\vite" (
-    echo  [INFO] 偵測到前端套件尚未安裝，正在安裝中（首次約需 1-2 分鐘）...
+:: node_modules 缺少 vite，或 package-lock.json 有更新時重新安裝
+set NEED_NPM=0
+if not exist "node_modulesite" set NEED_NPM=1
+fc /b package-lock.json node_modules\.deps-installed >nul 2>&1
+if errorlevel 1 set NEED_NPM=1
+
+if %NEED_NPM% equ 1 (
+    echo  [INFO] 前端套件尚未安裝或版本清單已更新，正在安裝中（首次約需 1-2 分鐘）...
     call npm install
     if errorlevel 1 (
         echo  [ERROR] 前端套件安裝失敗，請確認 npm 與網路連線正常。
         pause
         exit /b 1
     )
+    copy /y package-lock.json node_modules\.deps-installed >nul
     echo  [OK] 前端套件安裝完成
 ) else (
     echo  [OK] 前端套件已就緒，跳過安裝

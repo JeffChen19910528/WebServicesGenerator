@@ -190,9 +190,9 @@ class TestDatabaseSchema:
     def test_returns_schema_for_selected_tables(self):
         payload = {**MSSQL_PAYLOAD, "tables": ["dbo.Product"]}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = SAMPLE_COLS[:2]
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: SAMPLE_COLS[:2] for t in tables}
             res = client.post("/api/database/schema", json=payload)
 
         assert res.status_code == 200
@@ -204,20 +204,21 @@ class TestDatabaseSchema:
     def test_multiple_tables(self):
         payload = {**MSSQL_PAYLOAD, "tables": ["dbo.Product", "dbo.Order"]}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = []
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: [] for t in tables}
             res = client.post("/api/database/schema", json=payload)
 
         assert res.status_code == 200
-        assert mock_get_cols.call_count == 2
+        assert mock_get_cols.call_count == 1
+        assert set(res.json()["schema"]) == {"dbo.Product", "dbo.Order"}
 
     def test_mysql_schema(self):
         payload = {**MYSQL_PAYLOAD, "tables": ["users"]}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = SAMPLE_COLS[:2]
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: SAMPLE_COLS[:2] for t in tables}
             res = client.post("/api/database/schema", json=payload)
 
         assert res.status_code == 200
@@ -226,9 +227,9 @@ class TestDatabaseSchema:
     def test_sqlite_schema(self):
         payload = {**SQLITE_PAYLOAD, "tables": ["products"]}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = SAMPLE_COLS[:2]
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: SAMPLE_COLS[:2] for t in tables}
             res = client.post("/api/database/schema", json=payload)
 
         assert res.status_code == 200
@@ -255,9 +256,9 @@ class TestDatabaseGenerateService:
 
     def test_returns_service_definition(self):
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = self.COLS
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: self.COLS for t in tables}
             res = client.post("/api/database/generate-service", json=self.PAYLOAD)
 
         assert res.status_code == 200
@@ -267,9 +268,9 @@ class TestDatabaseGenerateService:
 
     def test_has_correct_methods(self):
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = self.COLS
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: self.COLS for t in tables}
             res = client.post("/api/database/generate-service", json=self.PAYLOAD)
 
         data = res.json()
@@ -282,9 +283,9 @@ class TestDatabaseGenerateService:
 
     def test_has_model(self):
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = self.COLS
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: self.COLS for t in tables}
             res = client.post("/api/database/generate-service", json=self.PAYLOAD)
 
         data = res.json()
@@ -293,9 +294,9 @@ class TestDatabaseGenerateService:
     def test_selective_operations(self):
         payload = {**self.PAYLOAD, "operations": {"dbo.Book": ["getAll"]}}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = self.COLS
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: self.COLS for t in tables}
             res = client.post("/api/database/generate-service", json=payload)
 
         data = res.json()
@@ -305,9 +306,9 @@ class TestDatabaseGenerateService:
     def test_soap_service_type(self):
         payload = {**self.PAYLOAD, "service_type": "SOAP"}
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = self.COLS
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: self.COLS for t in tables}
             res = client.post("/api/database/generate-service", json=payload)
 
         assert res.json()["service_type"] == "SOAP"
@@ -334,9 +335,9 @@ class TestDatabaseGenerateService:
             "service_type": "REST",
         }
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = mysql_cols
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: mysql_cols for t in tables}
             res = client.post("/api/database/generate-service", json=payload)
 
         assert res.status_code == 200
@@ -363,9 +364,9 @@ class TestDatabaseGenerateService:
             "service_type": "REST",
         }
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = pg_cols
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: pg_cols for t in tables}
             res = client.post("/api/database/generate-service", json=payload)
 
         assert res.status_code == 200
@@ -389,9 +390,9 @@ class TestDatabaseGenerateService:
             "service_type": "REST",
         }
         with patch("db_connector.get_connection") as mock_get_conn, \
-             patch("db_connector.get_columns") as mock_get_cols:
+             patch("db_connector.get_columns_bulk") as mock_get_cols:
             mock_get_conn.return_value = MagicMock()
-            mock_get_cols.return_value = sqlite_cols
+            mock_get_cols.side_effect = lambda conn, tables, db_type: {t: sqlite_cols for t in tables}
             res = client.post("/api/database/generate-service", json=payload)
 
         assert res.status_code == 200

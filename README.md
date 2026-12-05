@@ -64,7 +64,7 @@
 #### 需求環境
 
 - Python 3.10+
-- Node.js 18+
+- Node.js 20+
 - npm
 - （選用）視使用的資料庫而定：
   - **MS SQL Server**：需安裝 [ODBC Driver for SQL Server](https://learn.microsoft.com/zh-tw/sql/connect/odbc/download-odbc-driver-for-sql-server)（17 或 18 版）及 `pip install pyodbc`
@@ -158,6 +158,25 @@ npm run dev
 
 ---
 
+### 安全性與環境變數
+
+本工具設計為**本機使用**，沒有身分驗證，請勿直接暴露在網路上（資料庫匯入功能可連到任意主機、讀取本機 SQLite 檔）。
+
+- 服務／方法／參數／模型名稱、型別、路徑、命名空間與版本號採白名單驗證，不合法會回 422
+- 只接受 `localhost`、`127.0.0.1` 的 Host 標頭（防 DNS rebinding）；請求上限 10 MB
+- SQLite 以唯讀模式開啟既有的資料庫檔案
+
+| 環境變數 | 預設值 | 說明 |
+|----------|--------|------|
+| `WSGEN_ALLOWED_HOSTS` | `localhost,127.0.0.1` | 允許的 Host 標頭 |
+| `WSGEN_CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | 允許的 CORS 來源 |
+| `WSGEN_MAX_BODY_BYTES` | `10485760` | 請求內容上限 |
+| `WSGEN_ZIP_CACHE_BYTES` | `33554432` | 產生結果快取上限 |
+| `WSGEN_CPU_CONCURRENCY` | `1` | 每個 worker 同時執行的 CPU 密集工作數 |
+| `WSGEN_SQLITE_ROOT` | （未限制） | 限制 SQLite 匯入可讀取的目錄 |
+
+---
+
 ### 執行測試
 
 #### 後端測試（pytest）
@@ -168,7 +187,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-共 **507 個測試**，全部通過。
+共 **582 個測試**，全部通過。
 
 #### 前端測試（Vitest）
 
@@ -187,13 +206,15 @@ npm test
 - **StepIndicator.test.jsx** — 步驟指示器狀態（17 個測試）
 - **DownloadPanel.test.jsx** — 下載按鈕、loading 狀態、錯誤處理（31 個測試）
 - **i18n.test.jsx** — 語系切換、翻譯完整性、LanguageContext（17 個測試）
+- **DatabaseWizard.test.jsx** — 資料庫匯入的操作設定步驟（1 個測試）
 
-共 **161 個測試**，全部通過。
+共 **162 個測試**，全部通過。
 
 後端新增資料庫功能測試：
 - **test_db_api.py** — `/api/database/*` 端點整合測試，涵蓋 MS SQL、MySQL、PostgreSQL、SQLite（49 個測試）
 - **test_db_connector.py** — 各資料庫連線/查詢函式單元測試（27 個測試）
 - **test_db_to_service.py** — Schema 轉換邏輯單元測試（24 個測試）
+- **test_security.py** — 安全性與效能設計的回歸測試（75 個測試）
 
 ---
 
@@ -257,7 +278,7 @@ The UI supports **English / 繁體中文** language switching — click the EN |
 #### Requirements
 
 - Python 3.10+
-- Node.js 18+
+- Node.js 20+
 - npm
 - (Optional) Database driver depending on the engine you use:
   - **MS SQL Server**: [ODBC Driver for SQL Server](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server) (v17 or v18) + `pip install pyodbc`
@@ -398,6 +419,25 @@ Generates test artifact files. Returns a ZIP file.
 
 ---
 
+### Security and Environment Variables
+
+This tool is meant for **local use**. It has no authentication, so do not expose it to a network (database import can reach any host and read local SQLite files).
+
+- Service, method, parameter and model names, types, paths, namespace and version are allow-list validated (422 otherwise)
+- Only `localhost` / `127.0.0.1` Host headers are accepted (DNS rebinding protection); request bodies are capped at 10 MB
+- SQLite files are opened read-only and must already exist
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `WSGEN_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Accepted Host headers |
+| `WSGEN_CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Allowed CORS origins |
+| `WSGEN_MAX_BODY_BYTES` | `10485760` | Request body limit |
+| `WSGEN_ZIP_CACHE_BYTES` | `33554432` | Generated ZIP cache size |
+| `WSGEN_CPU_CONCURRENCY` | `1` | Concurrent CPU-bound jobs per worker |
+| `WSGEN_SQLITE_ROOT` | (unrestricted) | Restrict SQLite import to this directory |
+
+---
+
 ### Running Tests
 
 #### Backend tests (pytest)
@@ -408,7 +448,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-**507 tests**, all passing.
+**582 tests**, all passing.
 
 #### Frontend tests (Vitest)
 
@@ -428,8 +468,9 @@ npm test
 | StepIndicator.test.jsx | Step indicator state | 17 |
 | DownloadPanel.test.jsx | Download buttons, loading state, error handling | 31 |
 | i18n.test.jsx | Language switching, translation completeness, LanguageContext | 17 |
+| DatabaseWizard.test.jsx | Operations step of the database import wizard | 1 |
 
-**161 tests**, all passing.
+**162 tests**, all passing.
 
 New backend database tests:
 
@@ -438,6 +479,7 @@ New backend database tests:
 | test_db_api.py | `/api/database/*` endpoint integration tests — MS SQL, MySQL, PostgreSQL, SQLite | 49 |
 | test_db_connector.py | Connection dispatch, table/column query unit tests per DB type | 27 |
 | test_db_to_service.py | Schema-to-service conversion unit tests | 24 |
+| test_security.py | Security and performance-design regression tests | 75 |
 
 ---
 

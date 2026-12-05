@@ -63,9 +63,9 @@ class NodeJSExpressGenerator(BaseGenerator):
     "dev": "nodemon src/app.js"
   }},
   "dependencies": {{
-    "body-parser": "^1.20.2",
+    "body-parser": "^1.20.9",
     "cors": "^2.8.5",
-    "express": "^4.18.2"
+    "express": "^4.21.2"
   }},
   "devDependencies": {{
     "nodemon": "^3.0.1"
@@ -83,7 +83,7 @@ const {self.pkg}Routes = require('./routes/{self.pkg}Routes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({{ origin: (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',') }}));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({{ extended: true }}));
 
@@ -102,8 +102,9 @@ app.use((req, res, next) => {{
 // Error handler
 app.use((err, req, res, next) => {{
   console.error(err.stack);
-  res.status(err.status || 500).json({{
-    error: err.message || 'Internal Server Error'
+  const status = err.status || 500;
+  res.status(status).json({{
+    error: status < 500 ? err.message : 'Internal Server Error'
   }});
 }});
 
@@ -167,7 +168,7 @@ module.exports = app;
                 lines.append("    res.json({ success: true });")
             elif not self._is_primitive(rt):
                 # Return a stub object for the model
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 if model_match:
                     fields_str = ", ".join(
                         f"{f.name}: {_js_default(f.type)}" for f in model_match.fields

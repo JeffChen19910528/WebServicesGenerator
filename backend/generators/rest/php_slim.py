@@ -94,7 +94,7 @@ class PHPSlimGenerator(BaseGenerator):
             '    "type": "project",\n'
             '    "require": {\n'
             '        "php": "^8.1",\n'
-            '        "slim/slim": "^4.12",\n'
+            '        "slim/slim": "^4.15",\n'
             '        "slim/psr7": "^1.6",\n'
             '        "php-di/php-di": "^7.0"\n'
             '    },\n'
@@ -112,7 +112,7 @@ class PHPSlimGenerator(BaseGenerator):
             '        }\n'
             '    },\n'
             '    "scripts": {\n'
-            '        "start": "php -S 0.0.0.0:8080 -t public"\n'
+            '        "start": "php -S 127.0.0.1:8080 -t public"\n'
             '    }\n'
             '}\n'
         )
@@ -158,7 +158,8 @@ $app = AppFactory::create();
 $app->addRoutingMiddleware();
 $app->addBodyParsingMiddleware();
 
-$errorMiddleware = $app->addErrorMiddleware(true, true, true);
+// 只有設定 APP_DEBUG=1 時才把錯誤細節回傳給用戶端
+$errorMiddleware = $app->addErrorMiddleware((bool) getenv('APP_DEBUG'), true, true);
 
 // Register routes
 {routes_block}

@@ -29,3 +29,6 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# start.bat 相依套件安裝記號
+.deps-installed

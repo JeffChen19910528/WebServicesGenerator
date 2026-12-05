@@ -16,6 +16,25 @@ def to_camel_case(name: str) -> str:
     return p[0].lower() + p[1:] if p else p
 
 
+def to_identifier(name: str, used: set = None) -> str:
+    """把資料庫名稱轉成合法識別字；提供 used 時保證不重複（均攤 O(1)）。"""
+    base = re.sub(r'\W', '_', name)[:60] or 'field'
+    if base[0].isdigit():
+        base = '_' + base
+    if used is None:
+        return base
+    candidate, n = base, 2
+    while candidate.lower() in used:
+        candidate, n = f"{base}_{n}", n + 1
+    used.add(candidate.lower())
+    return candidate
+
+
+def to_service_type(db_service_type: str) -> str:
+    """db_connector 使用 integer，生成器使用 int。"""
+    return 'int' if db_service_type == 'integer' else db_service_type
+
+
 def find_pk(columns: List[Dict]) -> Dict:
     for col in columns:
         if col.get('is_primary_key'):
@@ -36,25 +55,26 @@ def build_service_from_schema(
     methods: List[Method] = []
     models: List[ModelDef] = []
 
+    used_models: set = set()
     for full_table_name, columns in schema.items():
         display = full_table_name.split('.')[-1] if '.' in full_table_name else full_table_name
-        model_name = to_pascal_case(display)
-        ops = operations.get(full_table_name, ["getAll", "getById", "create", "update", "delete"])
+        model_name = to_identifier(to_pascal_case(display), used_models)
+        ops = set(operations.get(full_table_name, ["getAll", "getById", "create", "update", "delete"]))
+        slug = to_identifier(display)
 
-        pk = find_pk(columns)
-        pk_name = pk['name']
-        pk_type = pk['service_type']
-        path_base = f"/{display.lower()}"
-
+        used_fields: set = set()
+        names = [to_identifier(col['name'], used_fields) for col in columns]
         fields = [
-            Field(
-                name=col['name'],
-                type=col['service_type'],
-                required=not col['is_nullable'],
-            )
-            for col in columns
+            Field(name=name, type=to_service_type(col['service_type']), required=not col['is_nullable'])
+            for name, col in zip(names, columns)
         ]
         models.append(ModelDef(name=model_name, fields=fields))
+
+        pk = find_pk(columns)
+        pk_name = names[columns.index(pk)] if columns else pk['name']
+        pk_type = to_service_type(pk['service_type'])
+        body_name = to_identifier(to_camel_case(slug) or slug)
+        path_base = f"/{slug.lower()}"
 
         if "getAll" in ops:
             methods.append(Method(
@@ -84,7 +104,7 @@ def build_service_from_schema(
                 name=f"create{model_name}",
                 description=f"新增 {display} 資料",
                 parameters=[Parameter(
-                    name=to_camel_case(display), type=model_name,
+                    name=body_name, type=model_name,
                     required=True, location=ParameterLocation.BODY,
                 )],
                 return_type=model_name,
@@ -99,7 +119,7 @@ def build_service_from_schema(
                 parameters=[
                     Parameter(name=pk_name, type=pk_type,
                               required=True, location=ParameterLocation.PATH),
-                    Parameter(name=to_camel_case(display), type=model_name,
+                    Parameter(name=body_name, type=model_name,
                               required=True, location=ParameterLocation.BODY),
                 ],
                 return_type=model_name,

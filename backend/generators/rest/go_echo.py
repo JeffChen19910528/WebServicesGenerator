@@ -76,9 +76,9 @@ class GoEchoGenerator(BaseGenerator):
     def _go_mod(self) -> str:
         return f"""module github.com/{self.pkg}
 
-go 1.21
+go 1.26
 
-require github.com/labstack/echo/v4 v4.11.4
+require github.com/labstack/echo/v4 v4.16.6
 """
 
     def _main_go(self) -> str:

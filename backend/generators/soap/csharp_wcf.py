@@ -63,8 +63,8 @@ class CSharpWCFGenerator(BaseGenerator):
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CoreWCF.Http" Version="1.5.1" />
-    <PackageReference Include="CoreWCF.Primitives" Version="1.5.1" />
+    <PackageReference Include="CoreWCF.Http" Version="1.8.1" />
+    <PackageReference Include="CoreWCF.Primitives" Version="1.8.1" />
   </ItemGroup>
 
 </Project>
@@ -87,7 +87,7 @@ app.UseServiceModel(serviceBuilder =>
 {{
     serviceBuilder.AddService<{cls}Service.{cls}Service>(serviceOptions =>
     {{
-        serviceOptions.DebugBehavior.IncludeExceptionDetailInFaults = true;
+        serviceOptions.DebugBehavior.IncludeExceptionDetailInFaults = app.Environment.IsDevelopment();
     }});
 
     serviceBuilder.AddServiceEndpoint<{cls}Service.{cls}Service, {cls}Service.I{cls}Service>(

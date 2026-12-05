@@ -65,10 +65,10 @@ class GoSoapGenerator(BaseGenerator):
     def _go_mod(self, pkg: str) -> str:
         return f"""module {pkg}
 
-go 1.21
+go 1.26
 
 require (
-    golang.org/x/net v0.20.0
+    golang.org/x/net v0.63.0
 )
 """
 

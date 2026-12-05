@@ -23,8 +23,12 @@ npm run dev   # 預設 http://localhost:5173
 ```
 webservices/
 ├── backend/
-│   ├── main.py                  # FastAPI 主程式，只負責 CORS 設定與掛載 routers
-│   ├── models.py                # Pydantic 資料模型：ServiceDefinition、Method、Parameter、ModelDef
+│   ├── main.py                  # FastAPI 主程式，只負責中介層設定與掛載 routers
+│   ├── config.py                # 環境變數設定（WSGEN_*）
+│   ├── middleware.py            # 請求大小限制、安全標頭
+│   ├── archive.py               # ZIP 打包（防 Zip Slip）、下載標頭、LRU 快取
+│   ├── concurrency.py           # CPU 密集工作的限量排程（避免 GIL 爭搶）
+│   ├── models.py                # Pydantic 資料模型與輸入白名單驗證
 │   ├── routers/
 │   │   ├── generate.py          # /api/frameworks、/api/generate、/api/generate-tests
 │   │   └── database.py          # /api/database/*（connect、schema、generate-service）
@@ -68,6 +72,12 @@ webservices/
 1. 在 `backend/generators/soap/` 或 `rest/` 建立新檔案，繼承 `BaseGenerator`
 2. 實作 `generate() -> Dict[str, str]`（key = 檔案路徑，value = 檔案內容）
 3. 在 `backend/generators/__init__.py` 的 `FRAMEWORKS` 清單加入一筆 `{id, label, category, cls}`——這是唯一事實來源，`GENERATORS` dict 與 `/api/frameworks` 回應都會自動同步，不需要另外修改
+
+## 安全與效能注意事項
+
+- `ServiceDefinition` 的欄位會直接嵌入產出的原始碼與檔案路徑；新增欄位必須在 `models.py` 加上驗證
+- 生成器查找模型用 `self.models_by_name`（O(1)），不要在迴圈內線性搜尋 `service.models`
+- CPU 密集的端點用 `concurrency.run_cpu`；回傳 ZIP 用 `archive.zip_response`
 
 ## 行為準則
 

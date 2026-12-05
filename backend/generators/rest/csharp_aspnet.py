@@ -110,7 +110,8 @@ builder.Services.AddCors(options =>
 {{
     options.AddDefaultPolicy(policy =>
     {{
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(builder.Configuration.GetSection("CorsOrigins").Get<string[]>()
+                            ?? new[] {{ "http://localhost:3000" }})
               .AllowAnyMethod()
               .AllowAnyHeader();
     }});
@@ -194,7 +195,7 @@ app.Run();
                 lines.append(f"        var result = {_cs_default(rt)};")
                 lines.append("        return Ok(result);")
             else:
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 if model_match:
                     lines.append(f"        var result = new {rt}")
                     lines.append("        {")

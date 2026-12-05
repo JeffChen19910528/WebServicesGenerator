@@ -1,33 +1,55 @@
+import logging
 from typing import Optional, List, Dict, Callable, TypeVar
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from typing_extensions import Annotated
 
+from concurrency import run_cpu
+from models import ServiceType
+
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/database", tags=["database"])
 
 T = TypeVar("T")
 
+MAX_TABLES = 500
+MAX_ERROR_LENGTH = 300
+
+TableName = Annotated[str, Field(max_length=300)]
+TableList = Annotated[List[TableName], Field(max_length=MAX_TABLES)]
+
 
 class DBConnectRequest(BaseModel):
-    db_type: str = "mssql"
-    server: str = ""
-    port: Optional[int] = None
-    database: str
-    username: Optional[str] = None
-    password: Optional[str] = None
-    auth_type: str = "sql"
+    db_type: str = Field("mssql", max_length=20)
+    server: str = Field("", max_length=255)
+    port: Optional[int] = Field(None, ge=1, le=65535)
+    database: str = Field(max_length=1024)
+    username: Optional[str] = Field(None, max_length=256)
+    password: Optional[str] = Field(None, max_length=1024)
+    auth_type: str = Field("sql", max_length=20)
 
 
 class DBSchemaRequest(DBConnectRequest):
-    tables: List[str]
+    tables: TableList
 
 
 class DBGenerateServiceRequest(DBConnectRequest):
-    tables: List[str]
-    operations: Dict[str, List[str]]
-    service_name: str
-    service_type: str = "REST"
-    namespace: str = "http://example.com/service"
+    tables: TableList
+    operations: Annotated[Dict[TableName, Annotated[List[str], Field(max_length=10)]], Field(max_length=MAX_TABLES)]
+    service_name: str = Field(max_length=64)
+    service_type: ServiceType = ServiceType.REST
+    namespace: str = Field("http://example.com/service", max_length=200)
+
+
+def _redact(error: Exception, request: DBConnectRequest) -> str:
+    """保留驅動程式的錯誤原因方便排錯，但遮蔽密碼並限制長度。"""
+    message = str(error)
+    if request.password:
+        message = message.replace(request.password, "***")
+    return message[:MAX_ERROR_LENGTH]
 
 
 def _with_connection(request: DBConnectRequest, action: Callable[[object], T]) -> T:
@@ -41,49 +63,63 @@ def _with_connection(request: DBConnectRequest, action: Callable[[object], T]) -
     except ImportError as e:
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=_redact(e, request))
 
     try:
         return action(conn)
     except HTTPException:
         raise
+    except ValueError as e:  # 包含 pydantic ValidationError
+        raise HTTPException(status_code=400, detail=_redact(e, request))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error("Database operation failed: %s", _redact(e, request))
+        raise HTTPException(status_code=500, detail="資料庫操作失敗，詳細原因請查看後端日誌")
     finally:
         conn.close()
 
 
+async def _run_db(request: DBConnectRequest, action: Callable[[object], T]) -> T:
+    """SQLite 是本機 CPU 密集工作；其他資料庫主要在等網路，走一般執行緒池。"""
+    def work():
+        return _with_connection(request, action)
+
+    if request.db_type == "sqlite":
+        return await run_cpu(work)
+    return await run_in_threadpool(work)
+
+
 @router.post("/connect")
-def database_connect(request: DBConnectRequest):
+async def database_connect(request: DBConnectRequest):
     from db_connector import get_tables
-    tables = _with_connection(request, lambda conn: get_tables(conn, request.db_type))
+    tables = await _run_db(request, lambda conn: get_tables(conn, request.db_type))
     return {"tables": tables}
 
 
 @router.post("/schema")
-def database_schema(request: DBSchemaRequest):
-    from db_connector import get_columns
+async def database_schema(request: DBSchemaRequest):
+    from db_connector import get_columns_bulk
 
-    def _load_schema(conn):
-        return {table: get_columns(conn, table, request.db_type) for table in request.tables}
+    def _load(conn):
+        # 內容都是基本型別，直接序列化可省下 jsonable_encoder 的遞迴走訪
+        return JSONResponse({"schema": get_columns_bulk(conn, request.tables, request.db_type)})
 
-    return {"schema": _with_connection(request, _load_schema)}
+    return await _run_db(request, _load)
 
 
 @router.post("/generate-service")
-def database_generate_service(request: DBGenerateServiceRequest):
-    from db_connector import get_columns
+async def database_generate_service(request: DBGenerateServiceRequest):
+    from db_connector import get_columns_bulk
     from db_to_service import build_service_from_schema
 
     def _generate(conn):
-        schema = {table: get_columns(conn, table, request.db_type) for table in request.tables}
-        return build_service_from_schema(
+        schema = get_columns_bulk(conn, request.tables, request.db_type)
+        service = build_service_from_schema(
             schema=schema,
             operations=request.operations,
             service_name=request.service_name,
             service_type=request.service_type,
             namespace=request.namespace,
         )
+        return JSONResponse(service.model_dump(mode="json"))
 
-    service = _with_connection(request, _generate)
-    return service.model_dump()
+    return await _run_db(request, _generate)

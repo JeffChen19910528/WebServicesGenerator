@@ -101,15 +101,18 @@ if __name__ == "__main__":
     #  settings.py
     # ------------------------------------------------------------------ #
     def _settings_py(self, pkg: str, proj: str, app: str) -> str:
-        return f"""from pathlib import Path
+        return f"""import os
+import secrets
+from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = "django-insecure-change-me-in-production-{pkg}-secret-key"
+# 正式環境請設定 DJANGO_SECRET_KEY；未設定時每次啟動產生隨機金鑰
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
 
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 
-ALLOWED_HOSTS = ["*"]
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -394,7 +397,7 @@ pip install -r requirements.txt
 python manage.py migrate
 
 # Start the development server
-python manage.py runserver 0.0.0.0:8000
+python manage.py runserver 127.0.0.1:8000
 ```
 
 The API will be available at `http://localhost:8000/api/v{self.service.version}/`.

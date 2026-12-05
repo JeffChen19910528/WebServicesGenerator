@@ -11,6 +11,7 @@ export default function TableSelectionStep({
   loadingSchema, connError, onPrev, onNext, lang, dt, t,
 }) {
   const allSelected = selectedTables.length === tables.length && tables.length > 0
+  const selectedSet = new Set(selectedTables)
 
   return (
     <div>
@@ -33,7 +34,7 @@ export default function TableSelectionStep({
       ) : (
         <div className="db-table-grid">
           {tables.map(tbl => {
-            const selected = selectedTables.includes(tbl.full_name)
+            const selected = selectedSet.has(tbl.full_name)
             return (
               <label key={tbl.full_name} className={`db-table-card${selected ? ' selected' : ''}`}>
                 <input

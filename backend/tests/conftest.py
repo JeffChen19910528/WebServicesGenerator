@@ -1,6 +1,9 @@
 import sys
 import os
 
+# TestClient 使用的 Host 是 testserver；須在匯入 main 之前設定
+os.environ.setdefault("WSGEN_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from models import (

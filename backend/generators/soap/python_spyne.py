@@ -143,7 +143,9 @@ flask>=3.0.0
 
     def _app(self) -> str:
         cls = self.class_name
-        return f"""from flask import Flask, request, Response
+        return f"""import os
+
+from flask import Flask, request, Response
 from service import wsgi_application
 import io
 
@@ -172,7 +174,11 @@ def soap_service():
 
 
 if __name__ == '__main__':
-    flask_app.run(host='0.0.0.0', port=8000, debug=True)
+    flask_app.run(
+        host=os.environ.get('HOST', '127.0.0.1'),
+        port=8000,
+        debug=os.environ.get('FLASK_DEBUG') == '1',
+    )
 """
 
     def _readme(self) -> str:

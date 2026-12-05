@@ -6,8 +6,10 @@ export default function FrameworkSelector({ frameworks, selected, onChange, serv
   const showSoap = service.service_type === 'SOAP' || service.service_type === 'BOTH'
   const showRest = service.service_type === 'REST' || service.service_type === 'BOTH'
 
+  const selectedSet = new Set(selected)
+
   const toggle = (id) => {
-    if (selected.includes(id)) {
+    if (selectedSet.has(id)) {
       onChange(selected.filter(s => s !== id))
     } else {
       onChange([...selected, id])
@@ -21,10 +23,10 @@ export default function FrameworkSelector({ frameworks, selected, onChange, serv
         <h3 className="framework-group-title">{title}</h3>
         <div className="framework-options">
           {items.map(fw => (
-            <label key={fw.id} className={`framework-card ${selected.includes(fw.id) ? 'selected' : ''}`}>
+            <label key={fw.id} className={`framework-card ${selectedSet.has(fw.id) ? 'selected' : ''}`}>
               <input
                 type="checkbox"
-                checked={selected.includes(fw.id)}
+                checked={selectedSet.has(fw.id)}
                 onChange={() => toggle(fw.id)}
               />
               <div className="framework-card-content">

@@ -70,10 +70,11 @@ class RubySinatraGenerator(BaseGenerator):
 
 source "https://rubygems.org"
 
-gem "sinatra", "~> 3.1"
-gem "sinatra-contrib", "~> 3.1"
+gem "sinatra", "~> 4.2"
+gem "sinatra-contrib", "~> 4.2"
+gem "rackup", "~> 2.1"
 gem "json", "~> 2.6"
-gem "puma", "~> 6.0"
+gem "puma", "~> 7.2"
 """
 
     def _app_rb(self) -> str:
@@ -97,7 +98,7 @@ gem "puma", "~> 6.0"
             '',
             'configure do',
             '  set :port, 4567',
-            '  set :bind, "0.0.0.0"',
+            '  set :bind, ENV.fetch("HOST", "127.0.0.1")',
             '  set :show_exceptions, false',
             'end',
             '',

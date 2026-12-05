@@ -83,19 +83,19 @@ class NodeJSNestJSGenerator(BaseGenerator):
     "start:prod": "node dist/main"
   }},
   "dependencies": {{
-    "@nestjs/common": "^10.0.0",
-    "@nestjs/core": "^10.0.0",
-    "@nestjs/platform-express": "^10.0.0",
+    "@nestjs/common": "^11.1.18",
+    "@nestjs/core": "^11.1.18",
+    "@nestjs/platform-express": "^11.1.18",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",
-    "reflect-metadata": "^0.1.13",
+    "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   }},
   "devDependencies": {{
-    "@nestjs/cli": "^10.0.0",
-    "@nestjs/schematics": "^10.0.0",
-    "@nestjs/testing": "^10.0.0",
-    "@types/express": "^4.17.17",
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/schematics": "^11.0.0",
+    "@nestjs/testing": "^11.1.18",
+    "@types/express": "^5.0.0",
     "@types/node": "^20.3.1",
     "ts-node": "^10.9.1",
     "typescript": "^5.1.3"
@@ -137,7 +137,7 @@ import {{ ValidationPipe }} from '@nestjs/common';
 async function bootstrap() {{
   const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(new ValidationPipe());
-  app.enableCors();
+  app.enableCors({{ origin: (process.env.CORS_ORIGINS || 'http://localhost:3000').split(',') }});
   app.setGlobalPrefix('api');
   await app.listen(3000);
   console.log(`{self.service.service_name} API running on http://localhost:3000`);
@@ -287,7 +287,7 @@ export class {module_class} {{}}
                 ts_rt = _ts_type(rt)
                 return_val = f"return {_ts_default(rt)};"
             else:
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 ts_rt = rt
                 if model_match:
                     fields_str = ", ".join(

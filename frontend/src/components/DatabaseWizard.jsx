@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { connectDatabase, loadDatabaseSchema, generateDatabaseService } from '../api/client.js'
 import { useLanguage } from '../i18n/LanguageContext.jsx'
 import FrameworkSelector from './FrameworkSelector.jsx'
@@ -121,7 +121,7 @@ export default function DatabaseWizard({ frameworks, onBack }) {
   }
 
   // ── Step 3: Operations ────────────────────────────────────────
-  function toggleOp(tableName, op) {
+  const toggleOp = useCallback((tableName, op) => {
     setOperations(prev => {
       const ops = prev[tableName] || []
       return {
@@ -129,14 +129,14 @@ export default function DatabaseWizard({ frameworks, onBack }) {
         [tableName]: ops.includes(op) ? ops.filter(o => o !== op) : [...ops, op],
       }
     })
-  }
+  }, [])
 
-  function toggleAllOps(tableName) {
+  const toggleAllOps = useCallback((tableName) => {
     setOperations(prev => {
       const ops = prev[tableName] || []
       return { ...prev, [tableName]: ops.length === ALL_OPS.length ? [] : [...ALL_OPS] }
     })
-  }
+  }, [])
 
   async function handleGenerateService() {
     if (!serviceName.trim()) {
@@ -151,7 +151,7 @@ export default function DatabaseWizard({ frameworks, onBack }) {
         operations,
         service_name: serviceName.trim(),
         service_type: serviceType,
-        namespace: `http://example.com/${serviceName.trim().toLowerCase()}`,
+        namespace: `http://example.com/${serviceName.trim().toLowerCase().replace(/\s+/g, '-')}`,
       })
       const res = await generateDatabaseService(payload)
       setGeneratedService(res.data)

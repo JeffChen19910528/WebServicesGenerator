@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { generateProject, generateTests } from '../api/client.js'
+import { errorDetail, generateProject, generateTests } from '../api/client.js'
 import { useLanguage } from '../i18n/LanguageContext.jsx'
 
 const ALL_TEST_TYPES = [
@@ -17,6 +17,12 @@ function triggerDownload(data, filename) {
   link.click()
   link.remove()
   window.URL.revokeObjectURL(url)
+}
+
+async function describeError(err, t) {
+  if (!err.response) return t('networkError')
+  const detail = await errorDetail(err)
+  return `${t('serverError')} ${err.response.status}${detail ? `：${detail}` : ''}`
 }
 
 export default function DownloadPanel({ service, selectedFrameworks, frameworks }) {
@@ -51,9 +57,7 @@ export default function DownloadPanel({ service, selectedFrameworks, frameworks 
       const filename = `${service.service_name || 'service'}-${frameworkId}.zip`
       triggerDownload(response.data, filename)
     } catch (err) {
-      const msg = err.response
-        ? `${t('serverError')} ${err.response.status}`
-        : t('networkError')
+      const msg = await describeError(err, t)
       setFrameworkErrors(prev => ({ ...prev, [frameworkId]: msg }))
     } finally {
       setLoadingFramework(null)
@@ -78,9 +82,7 @@ export default function DownloadPanel({ service, selectedFrameworks, frameworks 
       triggerDownload(response.data, filename)
       setTestsSuccess(true)
     } catch (err) {
-      const msg = err.response
-        ? `${t('serverError')} ${err.response.status}`
-        : t('networkError')
+      const msg = await describeError(err, t)
       setTestsError(msg)
     } finally {
       setLoadingTests(false)

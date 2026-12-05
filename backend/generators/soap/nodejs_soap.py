@@ -58,7 +58,7 @@ class NodeJSSoapGenerator(BaseGenerator):
   }},
   "dependencies": {{
     "soap": "^1.0.0",
-    "express": "^4.18.2"
+    "express": "^4.21.2"
   }},
   "devDependencies": {{
     "nodemon": "^3.0.0"

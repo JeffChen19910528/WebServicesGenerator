@@ -308,12 +308,13 @@ class TestConnectPostgreSQL:
 
 
 class TestConnectSQLite:
-    def test_uses_sqlite3(self):
+    def test_opens_existing_file_read_only(self, tmp_path):
+        db = tmp_path / "test.db"
+        db.write_bytes(b"")
         with patch("sqlite3.connect") as mock_connect:
-            mock_connect.return_value = MagicMock()
             from db_connector import _connect_sqlite
-            _connect_sqlite("/tmp/test.db")
-        mock_connect.assert_called_once_with("/tmp/test.db")
+            _connect_sqlite(str(db))
+        mock_connect.assert_called_once_with(db.resolve().as_uri() + "?mode=ro", uri=True)
 
     def test_in_memory_database(self):
         with patch("sqlite3.connect") as mock_connect:

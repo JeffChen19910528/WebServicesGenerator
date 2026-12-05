@@ -79,8 +79,8 @@ class NodeJSFastifyGenerator(BaseGenerator):
     "dev": "node --watch src/app.js"
   }},
   "dependencies": {{
-    "@fastify/cors": "^9.0.1",
-    "fastify": "^4.26.2"
+    "@fastify/cors": "^11.0.0",
+    "fastify": "^5.12.5"
   }}
 }}
 """
@@ -94,11 +94,11 @@ const cors = require('@fastify/cors');
 const {self.pkg}Routes = require('./routes/{self.pkg}');
 
 const PORT = process.env.PORT || 3000;
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 
 async function start() {{
   await fastify.register(cors, {{
-    origin: true,
+    origin: (process.env.CORS_ORIGINS || 'http://localhost:3000').split(','),
   }});
 
   fastify.register({self.pkg}Routes, {{ prefix: '/api/{self.pkg.replace('_', '-')}' }});
@@ -183,7 +183,7 @@ start();
             elif self._is_primitive(rt):
                 schema_parts.append(f"response: {{ 200: {{ type: 'object', properties: {{ result: {{ type: '{_json_schema_type(rt)}' }} }} }} }}")
             else:
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 if model_match:
                     props = ", ".join(
                         f"'{f.name}': {{ type: '{_json_schema_type(f.type)}' }}"
@@ -240,7 +240,7 @@ start();
             elif self._is_primitive(rt):
                 return_val = f"{{ result: {_js_default(rt)} }}"
             else:
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 if model_match:
                     fields = ", ".join(
                         f"{f.name}: {_js_default(f.type)}" for f in model_match.fields

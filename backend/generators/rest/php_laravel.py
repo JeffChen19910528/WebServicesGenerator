@@ -127,7 +127,7 @@ class PHPLaravelGenerator(BaseGenerator):
                 lines.append(f"        $result = {default};")
                 lines.append("        return response()->json(['result' => $result]);")
             else:
-                model_match = next((m for m in self.service.models if m.name == rt), None)
+                model_match = self.models_by_name.get(rt)
                 if model_match:
                     lines.append(f"        $result = [")
                     for f in model_match.fields:
@@ -241,15 +241,14 @@ class PHPLaravelGenerator(BaseGenerator):
     "type": "project",
     "require": {{
         "php": "^8.2",
-        "laravel/framework": "^10.0",
-        "laravel/sanctum": "^3.3",
+        "laravel/framework": "^12.74",
+        "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.8"
     }},
     "require-dev": {{
         "fakerphp/faker": "^1.9.1",
         "laravel/pint": "^1.0",
-        "phpunit/phpunit": "^10.1",
-        "spatie/laravel-ignition": "^2.0"
+        "phpunit/phpunit": "^11.5"
     }},
     "autoload": {{
         "psr-4": {{
@@ -296,7 +295,7 @@ class PHPLaravelGenerator(BaseGenerator):
 
 - PHP >= 8.2
 - Composer
-- Laravel >= 10.0
+- Laravel >= 12.0
 
 ## Setup
 

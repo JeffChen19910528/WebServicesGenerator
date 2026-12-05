@@ -218,7 +218,9 @@ pydantic>=2.0.0
     def _main_py(self) -> str:
         pkg = self.pkg
         cls = self.class_name
-        return f"""from fastapi import FastAPI
+        return f"""import os
+
+from fastapi import FastAPI
 from routers.{pkg}_router import router
 
 app = FastAPI(
@@ -237,7 +239,7 @@ def health_check():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host=os.environ.get("HOST", "127.0.0.1"), port=8000)
 """
 
     # ------------------------------------------------------------------ #
@@ -261,7 +263,7 @@ pip install -r requirements.txt
 ## Running the server
 
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 Or simply:
