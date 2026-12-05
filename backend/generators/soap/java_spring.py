@@ -41,6 +41,11 @@ class JavaSpringWSGenerator(BaseGenerator):
         files[f"src/main/java/com/{pkg}/WebServiceConfig.java"] = self._ws_config(pkg, cls, namespace)
         files[f"src/main/java/com/{pkg}/endpoint/{cls}Endpoint.java"] = self._endpoint(pkg, cls, namespace)
         files[f"src/main/resources/{cls}.xsd"] = self._xsd(cls, namespace)
+        files[f"src/main/java/com/{pkg}/endpoint/package-info.java"] = self._package_info(f"com.{pkg}.endpoint", namespace)
+        if self.service.models:
+            files[f"src/main/java/com/{pkg}/model/package-info.java"] = self._package_info(f"com.{pkg}.model", namespace)
+            for model in self.service.models:
+                files[f"src/main/java/com/{pkg}/model/{model.name}.java"] = self._model_class(pkg, model)
         return files
 
     def _pom_xml(self, pkg: str) -> str:
@@ -162,7 +167,14 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
             "import org.springframework.ws.server.endpoint.annotation.PayloadRoot;",
             "import org.springframework.ws.server.endpoint.annotation.RequestPayload;",
             "import org.springframework.ws.server.endpoint.annotation.ResponsePayload;",
-            "import javax.xml.bind.annotation.*;",
+            "import jakarta.xml.bind.annotation.*;",
+            *[
+                f"import com.{pkg}.model.{name};"
+                for name in self._model_refs(
+                    [m.return_type for m in self.service.methods]
+                    + [p.type for m in self.service.methods for p in m.parameters]
+                )
+            ],
             "",
             f"@Endpoint",
             f"public class {cls}Endpoint {{",
@@ -238,6 +250,37 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
 
         lines.append("}")
         return "\n".join(lines)
+
+    def _package_info(self, package: str, namespace: str) -> str:
+        """XSD 使用 elementFormDefault="qualified"，JAXB 需宣告相同的命名空間規則。"""
+        return f"""@XmlSchema(namespace = "{namespace}", elementFormDefault = XmlNsForm.QUALIFIED)
+package {package};
+
+import jakarta.xml.bind.annotation.XmlNsForm;
+import jakarta.xml.bind.annotation.XmlSchema;
+"""
+
+    def _model_class(self, pkg: str, model) -> str:
+        lines = [
+            f"package com.{pkg}.model;",
+            "",
+            "import jakarta.xml.bind.annotation.XmlAccessType;",
+            "import jakarta.xml.bind.annotation.XmlAccessorType;",
+            "",
+            "@XmlAccessorType(XmlAccessType.FIELD)",
+            f"public class {model.name} {{",
+        ]
+        for field in model.fields:
+            lines.append(f"    private {_java_type(field.type)} {field.name};")
+        for field in model.fields:
+            jt = _java_type(field.type)
+            cap = field.name[0].upper() + field.name[1:]
+            lines += [
+                f"    public {jt} get{cap}() {{ return {field.name}; }}",
+                f"    public void set{cap}({jt} {field.name}) {{ this.{field.name} = {field.name}; }}",
+            ]
+        lines.append("}")
+        return "\n".join(lines) + "\n"
 
     def _xsd(self, cls: str, namespace: str) -> str:
         lines = [

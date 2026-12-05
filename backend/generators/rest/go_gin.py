@@ -23,20 +23,6 @@ def _go_type(t: str) -> str:
     return GO_TYPE_MAP.get(t.lower(), t)
 
 
-def _needs_time(service: ServiceDefinition) -> bool:
-    for method in service.methods:
-        for param in method.parameters:
-            if base_type(param.type).lower() in ("date", "datetime"):
-                return True
-        if base_type(method.return_type).lower() in ("date", "datetime"):
-            return True
-    for model in service.models:
-        for field in model.fields:
-            if base_type(field.type).lower() in ("date", "datetime"):
-                return True
-    return False
-
-
 def _go_default_value(t: str) -> str:
     item = list_item(t)
     if item:
@@ -82,9 +68,13 @@ class GoGinGenerator(BaseGenerator):
     def _go_mod(self) -> str:
         return f"""module github.com/{self.pkg}
 
-go 1.21
+go 1.26
 
-require github.com/gin-gonic/gin v1.9.1
+require (
+	github.com/gin-gonic/gin v1.12.0
+	github.com/quic-go/quic-go v0.59.1 // indirect
+	golang.org/x/net v0.63.0 // indirect
+)
 """
 
     def _main_go(self) -> str:
@@ -115,8 +105,25 @@ require github.com/gin-gonic/gin v1.9.1
         ]
         return '\n'.join(lines) + '\n'
 
+    def _handler_type(self, t: str) -> str:
+        """handlers 套件內的型別名稱；模型需加上 models. 前綴。"""
+        item = list_item(t)
+        if item:
+            return f"[]{self._handler_type(item)}"
+        return f"models.{t}" if t in self.models_by_name else _go_type(t)
+
+    def _handler_default(self, t: str) -> str:
+        if list_item(t) or t in self.models_by_name:
+            return f"{self._handler_type(t)}{{}}"
+        return _go_default_value(t)
+
     def _handlers_go(self) -> str:
-        needs_time = _needs_time(self.service)
+        # Go 不允許未使用的匯入，只看 handler 實際用到的型別（header 一律是 string）
+        used_types = [m.return_type for m in self.service.methods] + [
+            p.type for m in self.service.methods for p in m.parameters
+            if p.location != ParameterLocation.HEADER
+        ]
+        needs_time = any(base_type(t).lower() in ("date", "datetime") for t in used_types)
 
         lines = [
             f'package handlers',
@@ -132,6 +139,9 @@ require github.com/gin-gonic/gin v1.9.1
             '',
         ]
 
+        if self._model_refs(used_types):
+            lines.insert(lines.index(')'), f'\t"github.com/{self.pkg}/models"')
+
         for method in self.service.methods:
             func_name = method.name[0].upper() + method.name[1:]
             lines += [
@@ -145,7 +155,7 @@ require github.com/gin-gonic/gin v1.9.1
 
             # Parse parameters
             for param in method.parameters:
-                go_type = _go_type(param.type)
+                go_type = self._handler_type(param.type)
                 if param.location == ParameterLocation.PATH:
                     if go_type == 'string':
                         lines.append(f'\t{param.name} := c.Param("{param.name}")')
@@ -180,7 +190,7 @@ require github.com/gin-gonic/gin v1.9.1
                     f'\tc.JSON(http.StatusOK, gin.H{{"message": "success", "method": "{method.name}"}})'
                 )
             else:
-                default_val = _go_default_value(method.return_type)
+                default_val = self._handler_default(method.return_type)
                 lines.append(f'\tresult := {default_val}')
                 lines.append(f'\tc.JSON(http.StatusOK, gin.H{{"result": result}})')
 
@@ -233,7 +243,7 @@ require github.com/gin-gonic/gin v1.9.1
 
 ## Requirements
 
-- Go 1.21+
+- Go 1.26+
 
 ## Getting Started
 

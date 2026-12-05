@@ -187,7 +187,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-共 **614 個測試**，全部通過。
+共 **623 個測試**，全部通過。
 
 #### 前端測試（Vitest）
 
@@ -216,6 +216,7 @@ npm test
 - **test_db_to_service.py** — Schema 轉換邏輯單元測試（24 個測試）
 - **test_security.py** — 安全性與效能設計的回歸測試（75 個測試）
 - **test_list_types.py** — 清單回傳型別在各生成器的輸出（32 個測試）
+- **test_generated_compile.py** — 產出專案能否編譯／載入的回歸測試（9 個測試）
 
 ---
 
@@ -449,7 +450,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-**614 tests**, all passing.
+**623 tests**, all passing.
 
 #### Frontend tests (Vitest)
 
@@ -482,6 +483,7 @@ New backend database tests:
 | test_db_to_service.py | Schema-to-service conversion unit tests | 24 |
 | test_security.py | Security and performance-design regression tests | 75 |
 | test_list_types.py | List return types across generators | 32 |
+| test_generated_compile.py | Compile/load regressions in generated projects | 9 |
 
 ---
 

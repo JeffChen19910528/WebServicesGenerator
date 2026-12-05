@@ -127,13 +127,19 @@ public class Application {{
 }}
 """
 
+    def _model_imports(self, pkg: str) -> list:
+        types = [m.return_type for m in self.service.methods]
+        types += [p.type for m in self.service.methods for p in m.parameters]
+        return [f"import com.{pkg}.model.{name};" for name in self._model_refs(types)]
+
     def _service_interface(self, pkg: str, cls: str) -> str:
         lines = [
             f"package com.{pkg};",
             "",
-            "import javax.jws.WebMethod;",
-            "import javax.jws.WebParam;",
-            "import javax.jws.WebService;",
+            "import jakarta.jws.WebMethod;",
+            "import jakarta.jws.WebParam;",
+            "import jakarta.jws.WebService;",
+            *self._model_imports(pkg),
             "",
             f'@WebService(name = "{cls}Service", targetNamespace = "{self.service.namespace}")',
             f"public interface {cls}Service {{",
@@ -160,8 +166,9 @@ public class Application {{
         lines = [
             f"package com.{pkg};",
             "",
-            "import javax.jws.WebService;",
+            "import jakarta.jws.WebService;",
             "import org.springframework.stereotype.Service;",
+            *self._model_imports(pkg),
             "",
             f'@Service',
             f'@WebService(endpointInterface = "com.{pkg}.{cls}Service",',
@@ -199,7 +206,7 @@ import org.apache.cxf.jaxws.EndpointImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import javax.xml.ws.Endpoint;
+import jakarta.xml.ws.Endpoint;
 
 @Configuration
 public class CxfConfig {{
@@ -223,9 +230,9 @@ public class CxfConfig {{
         lines = [
             f"package com.{pkg}.model;",
             "",
-            "import javax.xml.bind.annotation.XmlAccessType;",
-            "import javax.xml.bind.annotation.XmlAccessorType;",
-            "import javax.xml.bind.annotation.XmlRootElement;",
+            "import jakarta.xml.bind.annotation.XmlAccessType;",
+            "import jakarta.xml.bind.annotation.XmlAccessorType;",
+            "import jakarta.xml.bind.annotation.XmlRootElement;",
             "",
             "@XmlRootElement",
             "@XmlAccessorType(XmlAccessType.FIELD)",

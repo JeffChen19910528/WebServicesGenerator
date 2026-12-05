@@ -39,6 +39,10 @@ class BaseGenerator(ABC):
         for model in service.models:
             self.models_by_name.setdefault(model.name, model)
 
+    def _model_refs(self, types) -> list:
+        """types 中引用到的模型名稱（含清單元素），已排序且不重複。"""
+        return sorted({base_type(t) for t in types} & self.models_by_name.keys())
+
     @abstractmethod
     def generate(self) -> Dict[str, str]:
         """Returns {file_path: content}"""

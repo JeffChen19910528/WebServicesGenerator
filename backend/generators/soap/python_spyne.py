@@ -59,6 +59,22 @@ werkzeug>=2.3.0
 flask>=3.0.0
 """
 
+    def _models_in_dependency_order(self) -> list:
+        """類別本體會立即引用其他模型，被引用者必須先定義。"""
+        ordered, seen = [], set()
+
+        def visit(model):
+            if model.name in seen:
+                return
+            seen.add(model.name)
+            for name in self._model_refs(f.type for f in model.fields):
+                visit(self.models_by_name[name])
+            ordered.append(model)
+
+        for model in self.service.models:
+            visit(model)
+        return ordered
+
     def _service(self) -> str:
         svc = self.service
         cls = self.class_name
@@ -89,7 +105,7 @@ flask>=3.0.0
         ]
 
         # Generate ComplexModel classes for each ModelDef
-        for model in svc.models:
+        for model in self._models_in_dependency_order():
             lines += [
                 f"class {model.name}(ComplexModel):",
             ]
@@ -111,7 +127,7 @@ flask>=3.0.0
             params_in = []
             for param in method.parameters:
                 spyne_t = _spyne_type(param.type)
-                params_in.append(f"_in_{param.name}={spyne_t}")
+                params_in.append(spyne_t)
 
             if method.return_type.lower() == "void":
                 ret_spec = "_returns=None"

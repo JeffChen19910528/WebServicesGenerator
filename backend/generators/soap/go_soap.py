@@ -52,7 +52,7 @@ def _go_default(t: str) -> str:
     item = list_item(t)
     if item:
         return f"{_go_type(t)}{{}}"
-    return GO_DEFAULT.get(t.lower(), "nil")
+    return GO_DEFAULT.get(t.lower(), f"{t}{{}}")
 
 
 class GoSoapGenerator(BaseGenerator):
@@ -262,7 +262,7 @@ require (
             for field in model.fields:
                 go_t = _go_type(field.type)
                 fname_cap = field.name[0].upper() + field.name[1:]
-                lines.append(f"    {fname_cap} {go_t}")
+                lines.append(f'    {fname_cap} {go_t} `xml:"{field.name}"`')
             lines += ["}", ""]
 
         # Service struct
@@ -416,7 +416,7 @@ require (
 {svc.version}
 
 ## Requirements
-- Go 1.21+
+- Go 1.26+
 
 ## Running the Service
 

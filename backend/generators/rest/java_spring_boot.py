@@ -51,7 +51,7 @@ class JavaSpringBootGenerator(BaseGenerator):
         cls = self.class_name
 
         files["pom.xml"] = self._pom_xml()
-        files[f"src/main/java/com/{pkg}/Application.java"] = self._application_java()
+        files[f"src/main/java/com/{pkg}/{cls}Application.java"] = self._application_java()
         files[f"src/main/resources/application.properties"] = self._application_properties()
 
         for model in self.service.models:
