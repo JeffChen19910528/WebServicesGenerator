@@ -2,7 +2,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition, ParameterLocation
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item, base_type
 from typing import Dict
 
 
@@ -29,6 +29,9 @@ class JavaSpringBootGenerator(BaseGenerator):
     }
 
     def _java_type(self, t: str) -> str:
+        item = list_item(t)
+        if item:
+            return f"java.util.List<{self._java_type(item)}>"
         return self.JAVA_TYPES.get(t.lower(), t)  # fall back to the model name
 
     def _collect_type_imports(self, types) -> list:
@@ -213,10 +216,10 @@ public class {model.name} {{
                     param_imports.add("import org.springframework.web.bind.annotation.RequestBody;")
                 elif p.location == ParameterLocation.HEADER:
                     param_imports.add("import org.springframework.web.bind.annotation.RequestHeader;")
-                ti = self.TYPE_IMPORTS.get(p.type.lower())
+                ti = self.TYPE_IMPORTS.get(base_type(p.type).lower())
                 if ti:
                     type_imports.add(ti)
-            rt = method.return_type.lower()
+            rt = base_type(method.return_type).lower()
             ti = self.TYPE_IMPORTS.get(rt)
             if ti:
                 type_imports.add(ti)
@@ -226,10 +229,10 @@ public class {model.name} {{
         used_models = set()
         for method in self.service.methods:
             for p in method.parameters:
-                if not self._is_primitive(p.type) and p.type in model_names:
-                    used_models.add(p.type)
-            if not self._is_primitive(method.return_type) and method.return_type in model_names:
-                used_models.add(method.return_type)
+                if base_type(p.type) in model_names:
+                    used_models.add(base_type(p.type))
+            if base_type(method.return_type) in model_names:
+                used_models.add(base_type(method.return_type))
 
         model_imports = "\n".join(
             f"import com.{pkg}.model.{m};" for m in sorted(used_models)
@@ -324,17 +327,17 @@ public class {cls}Controller {{
 
         for method in self.service.methods:
             for p in method.parameters:
-                ti = self.TYPE_IMPORTS.get(p.type.lower())
+                ti = self.TYPE_IMPORTS.get(base_type(p.type).lower())
                 if ti:
                     type_imports.add(ti)
-                if not self._is_primitive(p.type) and p.type in model_names:
-                    used_models.add(p.type)
-            rt = method.return_type.lower()
+                if base_type(p.type) in model_names:
+                    used_models.add(base_type(p.type))
+            rt = base_type(method.return_type).lower()
             ti = self.TYPE_IMPORTS.get(rt)
             if ti:
                 type_imports.add(ti)
-            if not self._is_primitive(method.return_type) and method.return_type in model_names:
-                used_models.add(method.return_type)
+            if base_type(method.return_type) in model_names:
+                used_models.add(base_type(method.return_type))
 
         model_imports = "\n".join(
             f"import com.{pkg}.model.{m};" for m in sorted(used_models)
@@ -365,6 +368,8 @@ public class {cls}Controller {{
                 body = "return LocalDate.now();"
             elif ret_java in ("LocalDateTime",):
                 body = "return LocalDateTime.now();"
+            elif list_item(method.return_type):
+                body = "return java.util.List.of();"
             else:
                 body = "return null;"
 

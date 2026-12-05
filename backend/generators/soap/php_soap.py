@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator, PRIMITIVE_TYPES
+from generators.base import BaseGenerator, PRIMITIVE_TYPES, list_item, max_occurs
 from typing import Dict
 
 
@@ -25,10 +25,16 @@ PHP_DEFAULT = {
 
 
 def _xsd_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return _xsd_type(item)
     return XSD_TYPE_MAP.get(t.lower(), f"tns:{t}")
 
 
 def _php_default(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return "[]"
     return PHP_DEFAULT.get(t.lower(), "null")
 
 
@@ -125,7 +131,7 @@ $server->handle();
             for field in model.fields:
                 xsd_t = _xsd_type(field.type)
                 min_o = "1" if field.required else "0"
-                lines.append(f'          <xsd:element name="{field.name}" type="{xsd_t}" minOccurs="{min_o}" maxOccurs="1"/>')
+                lines.append(f'          <xsd:element name="{field.name}" type="{xsd_t}" minOccurs="{min_o}" maxOccurs="{max_occurs(field.type)}"/>')
             lines += [
                 f'        </xsd:sequence>',
                 f'      </xsd:complexType>',
@@ -143,7 +149,7 @@ $server->handle();
             for param in method.parameters:
                 xsd_t = _xsd_type(param.type)
                 min_o = "1" if param.required else "0"
-                lines.append(f'          <xsd:element name="{param.name}" type="{xsd_t}" minOccurs="{min_o}" maxOccurs="1"/>')
+                lines.append(f'          <xsd:element name="{param.name}" type="{xsd_t}" minOccurs="{min_o}" maxOccurs="{max_occurs(param.type)}"/>')
             lines += [
                 f'        </xsd:sequence></xsd:complexType>',
                 f'      </xsd:element>',
@@ -152,7 +158,7 @@ $server->handle();
             ]
             if method.return_type.lower() != "void":
                 xsd_t = _xsd_type(method.return_type)
-                lines.append(f'          <xsd:element name="result" type="{xsd_t}" minOccurs="0" maxOccurs="1"/>')
+                lines.append(f'          <xsd:element name="result" type="{xsd_t}" minOccurs="0" maxOccurs="{max_occurs(method.return_type)}"/>')
             lines += [
                 f'        </xsd:sequence></xsd:complexType>',
                 f'      </xsd:element>',

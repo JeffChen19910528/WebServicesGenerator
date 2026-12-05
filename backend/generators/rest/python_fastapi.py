@@ -2,7 +2,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition, ParameterLocation
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item, base_type
 from typing import Dict
 
 
@@ -25,13 +25,16 @@ class PythonFastAPIGenerator(BaseGenerator):
     DATE_TYPES = {"date", "datetime"}
 
     def _py_type(self, t: str) -> str:
+        item = list_item(t)
+        if item:
+            return f"List[{self._py_type(item)}]"
         return self.PY_TYPES.get(t.lower(), t)
 
     def _needs_date_import(self, types) -> bool:
         return any(t.lower() in self.DATE_TYPES for t in types)
 
     def _collect_datetime_imports(self, types) -> str:
-        needed = {t.lower() for t in types if t.lower() in self.DATE_TYPES}
+        needed = {base_type(t).lower() for t in types} & self.DATE_TYPES
         if not needed:
             return ""
         return "from datetime import " + ", ".join(sorted(needed))
@@ -73,7 +76,7 @@ pydantic>=2.0.0
         lines = ["from pydantic import BaseModel"]
         if dt_import:
             lines.append(dt_import)
-        lines.append("from typing import Optional")
+        lines.append("from typing import List, Optional")
         lines.append("")
 
         for model in self.service.models:
@@ -111,10 +114,10 @@ pydantic>=2.0.0
         used_models = set()
         for method in self.service.methods:
             for p in method.parameters:
-                if not self._is_primitive(p.type) and p.type in model_names:
-                    used_models.add(p.type)
-            if not self._is_primitive(method.return_type) and method.return_type in model_names:
-                used_models.add(method.return_type)
+                if base_type(p.type) in model_names:
+                    used_models.add(base_type(p.type))
+            if base_type(method.return_type) in model_names:
+                used_models.add(base_type(method.return_type))
 
         needs_query = any(
             p.location == ParameterLocation.QUERY
@@ -134,7 +137,7 @@ pydantic>=2.0.0
             lines[0] += ", Header"
         if needs_query or needs_header:
             pass  # already added
-        lines.append("from typing import Optional")
+        lines.append("from typing import List, Optional")
         if dt_import:
             lines.append(dt_import)
         if used_models:
@@ -198,6 +201,8 @@ pydantic>=2.0.0
                 return_val = "from datetime import date; return date.today()"
             elif ret_type == "datetime":
                 return_val = "from datetime import datetime; return datetime.now()"
+            elif list_item(method.return_type):
+                return_val = "return []"
             else:
                 return_val = "return None"
 

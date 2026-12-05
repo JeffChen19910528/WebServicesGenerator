@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item
 from typing import Dict
 
 
@@ -166,6 +166,8 @@ module.exports = app;
             rt = method.return_type
             if rt == "void":
                 lines.append("    res.json({ success: true });")
+            elif list_item(rt):
+                lines.append("    res.json([]);")
             elif not self._is_primitive(rt):
                 # Return a stub object for the model
                 model_match = self.models_by_name.get(rt)

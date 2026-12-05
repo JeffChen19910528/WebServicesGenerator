@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item
 from typing import Dict
 
 
@@ -40,10 +40,16 @@ LOCATION_TO_ATTR = {
 
 
 def _cs_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"System.Collections.Generic.List<{_cs_type(item)}>"
     return CS_TYPE_MAP.get(t.lower(), t)
 
 
 def _cs_default(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"new {_cs_type(t)}()"
     return CS_DEFAULT_MAP.get(t.lower(), "null")
 
 
@@ -168,7 +174,7 @@ app.Run();
             elif self._is_primitive(rt):
                 cs_rt = f"ActionResult<{_cs_type(rt)}>"
             else:
-                cs_rt = f"ActionResult<{rt}>"
+                cs_rt = f"ActionResult<{_cs_type(rt)}>"
 
             # Build params
             param_parts = []
@@ -204,7 +210,7 @@ app.Run();
                     lines.append("        };")
                     lines.append("        return Ok(result);")
                 else:
-                    lines.append(f"        var result = new {rt}();")
+                    lines.append(f"        var result = new {_cs_type(rt)}();")
                     lines.append("        return Ok(result);")
 
             lines.append("    }")

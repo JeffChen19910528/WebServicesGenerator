@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator, PRIMITIVE_TYPES
+from generators.base import BaseGenerator, PRIMITIVE_TYPES, list_item
 from typing import Dict
 
 
@@ -26,10 +26,16 @@ CS_DEFAULT = {
 
 
 def _cs_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"System.Collections.Generic.List<{_cs_type(item)}>"
     return CS_TYPE_MAP.get(t.lower(), t)
 
 
 def _cs_default(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"new {_cs_type(t)}()"
     return CS_DEFAULT.get(t.lower(), "null")
 
 

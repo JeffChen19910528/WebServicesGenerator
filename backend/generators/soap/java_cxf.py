@@ -1,11 +1,14 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator, PRIMITIVE_TYPES
+from generators.base import BaseGenerator, PRIMITIVE_TYPES, list_item
 from typing import Dict
 
 
 def _java_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"java.util.List<{_java_type(item)}>"
     mapping = {
         "string": "String",
         "int": "Integer",
@@ -19,6 +22,9 @@ def _java_type(t: str) -> str:
 
 
 def _default_value(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return "java.util.List.of()"
     mapping = {
         "string": '""',
         "int": "0",

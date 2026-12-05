@@ -2,7 +2,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition, ParameterLocation
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item, base_type
 from typing import Dict
 
 
@@ -25,10 +25,13 @@ class PythonFlaskGenerator(BaseGenerator):
     DATE_TYPES = {"date", "datetime"}
 
     def _py_type(self, t: str) -> str:
+        item = list_item(t)
+        if item:
+            return f"List[{self._py_type(item)}]"
         return self.PY_TYPES.get(t.lower(), t)
 
     def _collect_datetime_imports(self, types) -> str:
-        needed = {t.lower() for t in types if t.lower() in self.DATE_TYPES}
+        needed = {base_type(t).lower() for t in types} & self.DATE_TYPES
         if not needed:
             return ""
         return "from datetime import " + ", ".join(sorted(needed))
@@ -64,7 +67,7 @@ flask-restful>=0.3.10
         all_types = [f.type for m in self.service.models for f in m.fields]
         dt_import = self._collect_datetime_imports(all_types)
 
-        lines = ["from dataclasses import dataclass, field", "from typing import Optional"]
+        lines = ["from dataclasses import dataclass, field", "from typing import List, Optional"]
         if dt_import:
             lines.append(dt_import)
         lines.append("")
@@ -97,10 +100,10 @@ flask-restful>=0.3.10
         used_models = set()
         for method in self.service.methods:
             for p in method.parameters:
-                if not self._is_primitive(p.type) and p.type in model_names:
-                    used_models.add(p.type)
-            if not self._is_primitive(method.return_type) and method.return_type in model_names:
-                used_models.add(method.return_type)
+                if base_type(p.type) in model_names:
+                    used_models.add(base_type(p.type))
+            if base_type(method.return_type) in model_names:
+                used_models.add(base_type(method.return_type))
 
         model_import_line = ""
         if used_models:
@@ -129,6 +132,9 @@ flask-restful>=0.3.10
                 status = 200
             elif ret_type == "bool":
                 default_data = '{"result": False}'
+                status = 200
+            elif list_item(method.return_type):
+                default_data = '{"result": []}'
                 status = 200
             else:
                 default_data = '{"result": None}'

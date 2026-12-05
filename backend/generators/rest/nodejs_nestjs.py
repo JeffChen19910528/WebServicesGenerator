@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item, base_type
 from typing import Dict
 
 
@@ -55,6 +55,17 @@ def _nest_path(path: str) -> str:
 class NodeJSNestJSGenerator(BaseGenerator):
     def __init__(self, service: ServiceDefinition):
         super().__init__(service)
+
+    def _ts(self, t: str) -> str:
+        """TypeScript 型別；模型一律對應到它的 DTO 類別。"""
+        item = list_item(t)
+        if item:
+            return f"{self._ts(item)}[]"
+        return f"{t}Dto" if t in self.models_by_name else _ts_type(t)
+
+    def _dto_imports(self, types, folder: str = "./dto") -> list:
+        used = sorted({base_type(t) for t in types} & self.models_by_name.keys())
+        return [f"import {{ {name}Dto }} from '{folder}/{name}.dto';" for name in used]
 
     def generate(self) -> Dict[str, str]:
         files = {}
@@ -196,8 +207,10 @@ export class {module_class} {{}}
         ]
 
         # Import DTOs
-        for model in self.service.models:
-            lines.append(f"import {{ {model.name}Dto }} from './dto/{model.name}.dto';")
+        lines += self._dto_imports(
+            [m.return_type for m in self.service.methods]
+            + [p.type for m in self.service.methods for p in m.parameters if p.location.value != "header"]
+        )
 
         lines.append("")
         lines.append(f"@Controller('{self.pkg.replace('_', '-')}')")
@@ -218,13 +231,13 @@ export class {module_class} {{}}
             param_parts = []
             for p in method.parameters:
                 dec = LOCATION_TO_DECORATOR.get(p.location.value, "Query")
-                ts_t = _ts_type(p.type)
+                ts_t = self._ts(p.type)
                 if p.location.value == "path":
                     param_parts.append(f"@{dec}('{p.name}') {p.name}: {ts_t}")
                 elif p.location.value == "body":
                     # Use DTO if type matches a model
                     if not self._is_primitive(p.type):
-                        param_parts.append(f"@{dec}() {p.name}: {p.type}Dto")
+                        param_parts.append(f"@{dec}() {p.name}: {self._ts(p.type)}")
                     else:
                         param_parts.append(f"@{dec}('{p.name}') {p.name}: {ts_t}")
                 elif p.location.value == "header":
@@ -241,10 +254,8 @@ export class {module_class} {{}}
             rt = method.return_type
             if rt == "void":
                 ts_rt = "void"
-            elif self._is_primitive(rt):
-                ts_rt = _ts_type(rt)
             else:
-                ts_rt = rt
+                ts_rt = self._ts(rt)
 
             lines.append(f"  {camel}({params_str}): Promise<{ts_rt}> {{")
             lines.append(f"    return this.{self.pkg}Service.{camel}({svc_args});")
@@ -258,6 +269,10 @@ export class {module_class} {{}}
         service_class = f"{self.class_name}Service"
         lines = [
             "import { Injectable } from '@nestjs/common';",
+            *self._dto_imports(
+                [m.return_type for m in self.service.methods]
+                + [p.type for m in self.service.methods for p in m.parameters if p.location.value != "header"]
+            ),
             "",
             "@Injectable()",
             f"export class {service_class} {{",
@@ -268,11 +283,11 @@ export class {module_class} {{}}
             # Build param list
             params = []
             for p in method.parameters:
-                ts_t = _ts_type(p.type)
+                ts_t = self._ts(p.type)
                 if p.location.value == "header":
                     params.append("headers: Record<string, string>")
                 elif p.location.value == "body" and not self._is_primitive(p.type):
-                    params.append(f"{p.name}: {p.type}Dto")
+                    params.append(f"{p.name}: {ts_t}")
                 else:
                     opt = "" if p.required else "?"
                     params.append(f"{p.name}{opt}: {ts_t}")
@@ -283,12 +298,15 @@ export class {module_class} {{}}
             if rt == "void":
                 ts_rt = "void"
                 return_val = ""
+            elif list_item(rt):
+                ts_rt = self._ts(rt)
+                return_val = "return [];"
             elif self._is_primitive(rt):
                 ts_rt = _ts_type(rt)
                 return_val = f"return {_ts_default(rt)};"
             else:
                 model_match = self.models_by_name.get(rt)
-                ts_rt = rt
+                ts_rt = self._ts(rt)
                 if model_match:
                     fields_str = ", ".join(
                         f"{f.name}: {_ts_default(f.type)}" for f in model_match.fields
@@ -312,6 +330,7 @@ export class {module_class} {{}}
         lines = [
             "import { IsString, IsNumber, IsBoolean, IsOptional, IsDate } from 'class-validator';",
             "import { Type } from 'class-transformer';",
+            *self._dto_imports([f.type for f in model.fields if base_type(f.type) != model.name], "."),
             "",
             f"export class {model.name}Dto {{",
         ]
@@ -333,7 +352,7 @@ export class {module_class} {{}}
                 lines.append("  @Type(() => Date)")
                 lines.append(f"  {f.name}: Date;")
             else:
-                lines.append(f"  {f.name}: {f.type};")
+                lines.append(f"  {f.name}: {self._ts(f.type)};")
             lines.append("")
         lines.append("}")
         return "\n".join(lines) + "\n"

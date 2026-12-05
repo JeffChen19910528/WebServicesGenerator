@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Dict
+from typing import Dict, Optional
 import re
 import sys
 import os
@@ -8,6 +8,25 @@ from models import ServiceDefinition
 
 
 PRIMITIVE_TYPES = {"string", "int", "float", "boolean", "date", "datetime", "void"}
+
+
+_LIST_RE = re.compile(r"List\[(\w+)\]|(\w+)\[\]")
+
+
+def list_item(t: str) -> Optional[str]:
+    """List[X] 或 X[] 回傳元素型別 X，其他型別回傳 None。"""
+    match = _LIST_RE.fullmatch(t)
+    return (match.group(1) or match.group(2)) if match else None
+
+
+def base_type(t: str) -> str:
+    """去掉清單外層，用於判斷需要匯入哪些型別或模型。"""
+    return list_item(t) or t
+
+
+def max_occurs(t: str) -> str:
+    """XSD 以 maxOccurs 表示清單。"""
+    return "unbounded" if list_item(t) else "1"
 
 
 class BaseGenerator(ABC):

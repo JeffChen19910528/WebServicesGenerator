@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition, ParameterLocation
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item
 from typing import Dict
 
 
@@ -21,6 +21,9 @@ def _ruby_type(t: str) -> str:
 
 
 def _ruby_default_value(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return "[]"
     lower = t.lower()
     if lower == "string":
         return '"ok"'

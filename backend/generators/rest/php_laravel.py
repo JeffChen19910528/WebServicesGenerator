@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item
 from typing import Dict
 
 
@@ -33,6 +33,9 @@ HTTP_TO_LARAVEL_ROUTE = {
 
 
 def _php_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return "array"
     return PHP_TYPE_MAP.get(t.lower(), t)
 
 

@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition, ParameterLocation
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item, base_type
 from typing import Dict
 
 
@@ -17,24 +17,30 @@ GO_TYPE_MAP = {
 
 
 def _go_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"[]{_go_type(item)}"
     return GO_TYPE_MAP.get(t.lower(), t)
 
 
 def _needs_time(service: ServiceDefinition) -> bool:
     for method in service.methods:
         for param in method.parameters:
-            if param.type.lower() in ("date", "datetime"):
+            if base_type(param.type).lower() in ("date", "datetime"):
                 return True
-        if method.return_type.lower() in ("date", "datetime"):
+        if base_type(method.return_type).lower() in ("date", "datetime"):
             return True
     for model in service.models:
         for field in model.fields:
-            if field.type.lower() in ("date", "datetime"):
+            if base_type(field.type).lower() in ("date", "datetime"):
                 return True
     return False
 
 
 def _go_default_value(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"{_go_type(t)}{{}}"
     lower = t.lower()
     if lower == "string":
         return '"ok"'
@@ -184,7 +190,7 @@ require github.com/gin-gonic/gin v1.9.1
 
     def _models_go(self) -> str:
         needs_time = any(
-            field.type.lower() in ('date', 'datetime')
+            base_type(field.type).lower() in ('date', 'datetime')
             for model in self.service.models
             for field in model.fields
         )

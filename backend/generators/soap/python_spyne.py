@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator, PRIMITIVE_TYPES
+from generators.base import BaseGenerator, PRIMITIVE_TYPES, list_item, base_type
 from typing import Dict
 
 
@@ -26,11 +26,17 @@ PYTHON_DEFAULT = {
 
 
 def _spyne_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"Array({_spyne_type(item)})"
     lower = t.lower()
     return SPYNE_TYPE_MAP.get(lower, t)
 
 
 def _python_default(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return "[]"
     return PYTHON_DEFAULT.get(t.lower(), "None")
 
 
@@ -62,12 +68,12 @@ flask>=3.0.0
         spyne_types = set()
         for method in svc.methods:
             for param in method.parameters:
-                spyne_types.add(_spyne_type(param.type))
+                spyne_types.add(_spyne_type(base_type(param.type)))
             if method.return_type.lower() != "void":
-                spyne_types.add(_spyne_type(method.return_type))
+                spyne_types.add(_spyne_type(base_type(method.return_type)))
         for model in svc.models:
             for field in model.fields:
-                spyne_types.add(_spyne_type(field.type))
+                spyne_types.add(_spyne_type(base_type(field.type)))
 
         # Remove model names (not spyne primitives)
         primitive_spyne = {"Unicode", "Integer", "Float", "Boolean", "Date", "DateTime"}
@@ -76,6 +82,7 @@ flask>=3.0.0
         lines = [
             "from spyne import Application, ComplexModel, rpc, ServiceBase",
             f"from spyne.model import {', '.join(sorted(spyne_types)) if spyne_types else 'Unicode'}",
+            "from spyne.model.complex import Array",
             "from spyne.protocol.soap import Soap11",
             "from spyne.server.wsgi import WsgiApplication",
             "",

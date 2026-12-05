@@ -187,7 +187,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-共 **582 個測試**，全部通過。
+共 **614 個測試**，全部通過。
 
 #### 前端測試（Vitest）
 
@@ -215,6 +215,7 @@ npm test
 - **test_db_connector.py** — 各資料庫連線/查詢函式單元測試（27 個測試）
 - **test_db_to_service.py** — Schema 轉換邏輯單元測試（24 個測試）
 - **test_security.py** — 安全性與效能設計的回歸測試（75 個測試）
+- **test_list_types.py** — 清單回傳型別在各生成器的輸出（32 個測試）
 
 ---
 
@@ -448,7 +449,7 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-**582 tests**, all passing.
+**614 tests**, all passing.
 
 #### Frontend tests (Vitest)
 
@@ -480,6 +481,7 @@ New backend database tests:
 | test_db_connector.py | Connection dispatch, table/column query unit tests per DB type | 27 |
 | test_db_to_service.py | Schema-to-service conversion unit tests | 24 |
 | test_security.py | Security and performance-design regression tests | 75 |
+| test_list_types.py | List return types across generators | 32 |
 
 ---
 

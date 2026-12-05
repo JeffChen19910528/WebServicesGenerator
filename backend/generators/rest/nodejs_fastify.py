@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator
+from generators.base import BaseGenerator, list_item
 from typing import Dict
 
 
@@ -180,6 +180,10 @@ start();
             rt = method.return_type
             if rt == "void":
                 schema_parts.append("response: { 200: { type: 'object', properties: { success: { type: 'boolean' } } } }")
+            elif list_item(rt):
+                items = _json_schema_type(list_item(rt))
+                extra = ", additionalProperties: true" if items == "object" else ""
+                schema_parts.append(f"response: {{ 200: {{ type: 'array', items: {{ type: '{items}'{extra} }} }} }}")
             elif self._is_primitive(rt):
                 schema_parts.append(f"response: {{ 200: {{ type: 'object', properties: {{ result: {{ type: '{_json_schema_type(rt)}' }} }} }} }}")
             else:
@@ -237,6 +241,8 @@ start();
             rt = method.return_type
             if rt == "void":
                 return_val = "{ success: true }"
+            elif list_item(rt):
+                return_val = "[]"
             elif self._is_primitive(rt):
                 return_val = f"{{ result: {_js_default(rt)} }}"
             else:

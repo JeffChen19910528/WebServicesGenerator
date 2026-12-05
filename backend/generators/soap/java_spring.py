@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from models import ServiceDefinition
-from generators.base import BaseGenerator, PRIMITIVE_TYPES
+from generators.base import BaseGenerator, PRIMITIVE_TYPES, list_item, max_occurs
 from typing import Dict
 
 
@@ -17,6 +17,9 @@ XSD_TYPE_MAP = {
 
 
 def to_xsd_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return to_xsd_type(item)
     lower = t.lower()
     if lower in XSD_TYPE_MAP:
         return XSD_TYPE_MAP[lower]
@@ -190,6 +193,8 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
                     lines.append(f'        response.setResult(0.0f);')
                 elif rt.lower() == "boolean":
                     lines.append(f'        response.setResult(false);')
+                elif list_item(rt):
+                    lines.append(f'        response.setResult(java.util.List.of());')
                 else:
                     lines.append(f'        response.setResult(null);')
 
@@ -255,7 +260,7 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
                 min_occ = "1" if field.required else "0"
                 nillable = "" if field.required else ' nillable="true"'
                 lines.append(
-                    f'            <xs:element name="{field.name}" type="{xsd_t}" minOccurs="{min_occ}" maxOccurs="1"{nillable}/>'
+                    f'            <xs:element name="{field.name}" type="{xsd_t}" minOccurs="{min_occ}" maxOccurs="{max_occurs(field.type)}"{nillable}/>'
                 )
             lines += [
                 f'        </xs:sequence>',
@@ -278,7 +283,7 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
                 xsd_t = to_xsd_type(param.type)
                 min_occ = "1" if param.required else "0"
                 lines.append(
-                    f'                <xs:element name="{param.name}" type="{xsd_t}" minOccurs="{min_occ}" maxOccurs="1"/>'
+                    f'                <xs:element name="{param.name}" type="{xsd_t}" minOccurs="{min_occ}" maxOccurs="{max_occurs(param.type)}"/>'
                 )
             lines += [
                 f'            </xs:sequence>',
@@ -292,7 +297,7 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
             if method.return_type.lower() != "void":
                 xsd_t = to_xsd_type(method.return_type)
                 lines.append(
-                    f'                <xs:element name="result" type="{xsd_t}" minOccurs="0" maxOccurs="1"/>'
+                    f'                <xs:element name="result" type="{xsd_t}" minOccurs="0" maxOccurs="{max_occurs(method.return_type)}"/>'
                 )
             lines += [
                 f'            </xs:sequence>',
@@ -306,6 +311,9 @@ public class WebServiceConfig extends WsConfigurerAdapter {{
 
 
 def _java_type(t: str) -> str:
+    item = list_item(t)
+    if item:
+        return f"java.util.List<{_java_type(item)}>"
     mapping = {
         "string": "String",
         "int": "Integer",
